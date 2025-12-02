@@ -1,0 +1,12 @@
+{
+  "name": "hotspot-heatmap-prototype",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Minimal static server for the Hotspot heatmap prototype",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

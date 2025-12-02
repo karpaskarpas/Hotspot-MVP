@@ -1,0 +1,1308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hotspot Prototype</title>
+  <style>
+    :root {
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Roboto", "Segoe UI", sans-serif;
+      --card-bg: #ffffff;
+      --grid-line: rgba(59, 130, 246, 0.06);
+      --shelf-fill: #f9fafb;
+      --shelf-border: rgba(37, 99, 235, 0.7);
+      --canvas-bg: #eef2ff;
+      --text: #1b1f2a;
+      --muted: #5b6170;
+      --accent: #111827;
+      --accent-ghost: #e9ebf2;
+      --hot-tag: #dc2626;
+      --warm-tag: #d97706;
+      --cold-tag: #2563eb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(255,255,255,0.04), transparent 30%),
+        linear-gradient(135deg, #020617 0%, #020617 40%, #020617 60%, #0f172a 100%);
+      font-family: var(--font-sans);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      color: var(--text);
+      padding: 20px;
+    }
+    .card {
+      background: linear-gradient(135deg, #f9fafb 0%, #ffffff 50%, #f3f4f6 100%);
+      border: 1px solid rgba(148, 163, 184, 0.5);
+      border-radius: 18px;
+      box-shadow: 0 22px 60px rgba(0,0,0,0.35);
+      padding: 18px 18px 16px;
+      width: min(96vw, 1400px);
+      position: relative;
+      overflow: hidden;
+    }
+    h2 {
+      margin: 0 0 12px;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: 0;
+      color: #111423;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    .canvas-wrap {
+      position: relative;
+      background: radial-gradient(circle at 30% 20%, #fff7ed 0%, #eef2ff 45%, #e5e7eb 100%);
+      border-radius: 12px;
+      border: 1px solid #e1e4ec;
+      overflow: hidden;
+      box-shadow: inset 0 10px 26px rgba(15,23,42,0.16), inset 0 -12px 22px rgba(15,23,42,0.12);
+    }
+    #storeCanvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: var(--canvas-bg);
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+    }
+    .legend {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      background: rgba(255,255,255,0.94);
+      border: 1px solid #e1e4ea;
+      border-radius: 14px;
+      padding: 8px 10px;
+      width: 140px;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.14);
+      z-index: 2;
+      backdrop-filter: blur(16px);
+    }
+    .legend-title {
+      font-size: 11px;
+      color: #111827;
+      margin-bottom: 4px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+    .legend-bar {
+      height: 14px;
+      border-radius: 8px;
+      background: linear-gradient(90deg,
+        rgba(255, 250, 205, 0.85),
+        rgba(255, 210, 120, 0.9),
+        rgba(255, 140, 90, 0.95),
+        rgba(220, 60, 80, 0.95),
+        rgba(96, 24, 120, 0.95)
+      );
+      margin-bottom: 4px;
+      box-shadow: inset 0 0 0 1px rgba(15,23,42,0.06);
+    }
+    .legend-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #4b5163;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+    .legend-labels span { text-shadow: 0 0 1px rgba(255,255,255,0.9); }
+    .arrow-legend {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      background: rgba(249,250,251,0.95);
+      border: 1px solid rgba(148,163,184,0.6);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12.5px;
+      color: #1f2937;
+      box-shadow: inset 3px 0 0 rgba(59,130,246,0.9), 0 8px 18px rgba(0,0,0,0.12);
+    }
+    .side-panel {
+      background: linear-gradient(135deg, rgba(248, 250, 252, 0.85), rgba(241, 245, 249, 0.9));
+      border: 1px solid rgba(148, 163, 184, 0.55);
+      border-radius: 12px;
+      padding: 12px 12px 10px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.8);
+      transition: box-shadow 0.15s ease, transform 0.15s ease;
+      backdrop-filter: blur(18px) saturate(1.2);
+    }
+    .side-panel:focus-within {
+      box-shadow: 0 0 0 1px #4f46e5, 0 10px 25px rgba(15, 23, 42, 0.18);
+      border-color: #4f46e5;
+    }
+    .side-panel:hover {
+      box-shadow: 0 18px 40px rgba(15,23,42,0.26);
+      transform: translateY(-2px);
+    }
+    .panel-title {
+      margin: 0 0 8px;
+      font-size: 17px;
+      font-weight: 900;
+      color: #0f172a;
+      letter-spacing: 0.35px;
+      text-transform: none;
+    }
+    .panel-section-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: #6b7280;
+      margin-top: 10px;
+      margin-bottom: 4px;
+    }
+    .sim-paused .sim-label {
+      color: #9ca3af;
+    }
+    .zone-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 6px;
+    }
+    .zone-table thead th {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: #6b7285;
+      padding: 5px 6px;
+      text-align: left;
+      border-bottom: 1px solid #e4e7f0;
+      font-weight: 700;
+      background: linear-gradient(to bottom, rgba(249,250,251,0.95), rgba(243,244,246,0.95));
+    }
+    .zone-table tbody tr {
+      border-bottom: 1px solid #e8ebf4;
+      transition: background-color 0.12s ease;
+    }
+    .zone-table td {
+      padding: 5px 6px;
+      font-size: 12px;
+      color: #1f2937;
+      vertical-align: middle;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .zone-table tbody tr:hover {
+      background: #f3f4ff;
+      cursor: pointer;
+      box-shadow: inset 3px 0 0 #4f46e5;
+    }
+    .zone-table tbody tr.selected {
+      background: #e0ebff;
+      box-shadow: inset 3px 0 0 #4f46e5;
+      font-weight: 600;
+    }
+    .input-num {
+      width: 84px;
+      padding: 6px 8px;
+      border: 1px solid #d3d7e3;
+      border-radius: 10px;
+      font-size: 12px;
+      background: linear-gradient(135deg, #ffffff, #f9fafb);
+      color: #111827;
+      text-align: right;
+      accent-color: #4f83ff;
+      transition: box-shadow 0.12s ease, border-color 0.12s ease;
+    }
+    .input-num:focus {
+      outline: 2px solid #a5b4fc;
+      border-color: #4f46e5;
+      box-shadow: 0 0 0 1px #4f46e5, 0 0 0 4px rgba(129,140,248,0.35);
+    }
+    .panel-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 10px 0;
+      font-size: 12px;
+      color: #1f2937;
+    }
+    .panel-actions {
+      display: flex;
+      gap: 8px;
+      margin: 6px 0 10px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      border: 1px solid #d1d5db;
+      border-radius: 999px;
+      padding: 8px 12px;
+      font-weight: 600;
+      cursor: pointer;
+      letter-spacing: 0.2px;
+      transition: background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease, transform 0.08s ease;
+      font-size: 12px;
+      background: #f3f4f6;
+      color: #111827;
+    }
+    .btn-primary {
+      background: #111827;
+      color: #ffffff;
+      border-color: #111827;
+    }
+    .btn-primary:hover { background: #020617; border-color: #020617; box-shadow: 0 8px 18px rgba(15,23,42,0.18); }
+    .btn-primary:active { background: #020617; border-color: #020617; transform: translateY(1px) scale(0.99); box-shadow: 0 2px 6px rgba(0,0,0,0.2) inset; }
+    .btn-ghost {
+      background: #ffffff;
+      color: #0f172a;
+      border: 1px solid rgba(148,163,184,0.75);
+    }
+    .btn-ghost:hover { background: #f9fafb; border-color: #cbd5e1; box-shadow: 0 8px 18px rgba(15,23,42,0.18); }
+    .preview {
+      background: #ffffff;
+      border: 1px solid #e2e5f3;
+      border-radius: 10px;
+      padding: 10px 12px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.8);
+      margin-top: 6px;
+    }
+    .preview-title {
+      margin: 0 0 6px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #111827;
+      letter-spacing: 0.2px;
+    }
+    .strategy-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      color: #1f2937;
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+    .tag {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 800;
+      color: #fff;
+      letter-spacing: 0.3px;
+      margin-right: 6px;
+      text-transform: uppercase;
+    }
+    .tag.hot { background: var(--hot-tag); border: 1px solid rgba(127, 29, 29, 0.7); }
+    .tag.warm { background: var(--warm-tag); border: 1px solid rgba(146, 64, 14, 0.7); }
+    .tag.cold { background: var(--cold-tag); border: 1px solid rgba(30, 64, 175, 0.7); }
+    .intensity-dots {
+      font-size: 10px;
+      letter-spacing: 1px;
+      color: #4b5563;
+      margin-left: 6px;
+    }
+    .small-note {
+      margin-top: 6px;
+      color: #6b7280;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+    .footnote {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .header-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: linear-gradient(90deg, #f9fafb 0%, #eef2ff 40%, #f9fafb 100%);
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 5px 14px;
+      margin: 6px 2px 12px;
+      font-size: 12px;
+      color: #4b5563;
+      backdrop-filter: blur(12px);
+    }
+    .status-pill {
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 11px;
+      letter-spacing: 0.3px;
+      color: #4b5563;
+      background: #f3f4f6;
+      border: 1px solid #d1d5db;
+      transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+    .status-pill.live {
+      background: #ecfdf5;
+      border-color: #6ee7b7;
+      color: #047857;
+    }
+    .sim-paused .status-pill {
+      background: #f3f4f6;
+      border-color: #d1d5db;
+      color: #4b5563;
+    }
+    @media (max-width: 1100px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Hotspot Prototype</h2>
+    <div class="header-bar">
+      <div>Store: Demo layout A</div>
+      <div id="simStatus" class="status-pill">Simulation: Live</div>
+    </div>
+    <div class="layout">
+      <div class="canvas-wrap">
+        <div class="legend">
+          <div class="legend-title">Heat scale</div>
+          <div class="legend-bar"></div>
+          <div class="legend-labels">
+            <span>Cold</span>
+            <span>Hot</span>
+          </div>
+        </div>
+        <canvas id="storeCanvas" width="1080" height="720"></canvas>
+        <div class="arrow-legend">Arrows: hot/warm screens promote colder aisles.</div>
+      </div>
+      <div class="side-panel">
+        <div class="panel-title">Zone data & screens</div>
+        <table class="zone-table">
+          <thead>
+        <tr>
+              <th>Zone</th>
+              <th>Screen</th>
+              <th>Sales <span style="opacity:0.6;font-size:10px;margin-left:2px;">(€/day)</span></th>
+            </tr>
+          </thead>
+          <tbody id="zoneRows"></tbody>
+        </table>
+        <div class="panel-section-label sim-label" style="margin-top:4px;">Simulation</div>
+        <div class="panel-row">
+          <label for="liveToggle">Live demo (slow auto-updates)</label>
+          <input id="liveToggle" type="checkbox" checked>
+        </div>
+        <div class="panel-row">
+          <label for="fastToggle">Fast mode (x10 swings)</label>
+          <input id="fastToggle" type="checkbox">
+        </div>
+        <div class="panel-section-label">Actions</div>
+        <div class="panel-actions">
+          <button id="updateBtn" class="btn btn-primary">Update heatmap</button>
+          <button id="demoBtn" class="btn btn-ghost" title="Quick demo: fills sales with random values.">Randomize demo data</button>
+        </div>
+        <div class="preview">
+          <div class="preview-title">TV strategy</div>
+          <ul id="strategyList" class="strategy-list"></ul>
+          <div class="small-note">
+            Showing top 3 sending screens; arrows on the map mirror these routes.
+          </div>
+        </div>
+        <div class="footnote">
+          Heat = traffic intensity based on relative sales per zone. Shelves are gray; only walkable paths show color.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const gridWidth = 60;
+    const gridHeight = 40;
+    const cellSize = 18;
+    const canvasWidth = gridWidth * cellSize;
+    const canvasHeight = gridHeight * cellSize;
+
+    const canvas = document.getElementById('storeCanvas');
+    const ctx = canvas.getContext('2d');
+    const uiFont = 'system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Roboto", "Segoe UI", sans-serif';
+
+    const zones = [
+      { id: 'bakery',   name: 'Bakery',          screenId: 'TV-1', sales: 9000,  baseSales: 9000,  intensity: 0, liveIntensity: null, tier: 'warm' },
+      { id: 'produce',  name: 'Fresh Produce',   screenId: 'TV-2', sales: 14000, baseSales: 14000, intensity: 0, liveIntensity: null, tier: 'warm' },
+      { id: 'dairy',    name: 'Dairy & Eggs',    screenId: 'TV-3', sales: 12000, baseSales: 12000, intensity: 0, liveIntensity: null, tier: 'warm' },
+      { id: 'meat',     name: 'Meat & Poultry',  screenId: 'TV-4', sales: 18000, baseSales: 18000, intensity: 0, liveIntensity: null, tier: 'warm' },
+      { id: 'frozen',   name: 'Frozen Foods',    screenId: 'TV-5', sales: 6000,  baseSales: 6000,  intensity: 0, liveIntensity: null, tier: 'warm' },
+      { id: 'snacks',   name: 'Snacks & Drinks', screenId: 'TV-6', sales: 11000, baseSales: 11000, intensity: 0, liveIntensity: null, tier: 'warm' },
+      { id: 'checkout', name: 'Checkout Zone',   screenId: 'TV-7', sales: 20000, baseSales: 20000, intensity: 0, liveIntensity: null, tier: 'warm' }
+    ];
+
+    const labelTints = {
+      bakery: 'rgba(255, 248, 228, 0.9)',
+      produce: 'rgba(233, 248, 234, 0.9)',
+      dairy: 'rgba(234, 244, 255, 0.9)',
+      meat: 'rgba(254, 236, 236, 0.9)',
+      frozen: 'rgba(233, 243, 254, 0.9)',
+      snacks: 'rgba(245, 237, 252, 0.9)',
+      checkout: 'rgba(240, 240, 240, 0.9)'
+    };
+
+    let storeGrid = [];
+    let baseHeat = [];
+    let smoothedHeat = [];
+    let zoneGeom = {};
+    let zoneCenters = {};
+    let shelfCellsByZone = {};
+    let tvCenters = {};
+    let liveTimer = null;
+    let highlightZoneId = null;
+    let hoveredZoneId = null;
+
+    const liveToggle = document.getElementById('liveToggle');
+    const fastToggle = document.getElementById('fastToggle');
+
+    function updateSimStatus() {
+      const pill = document.getElementById('simStatus');
+      if (!pill) return;
+      const live = liveToggle.checked;
+      pill.textContent = live ? 'Simulation: Live' : 'Simulation: Paused';
+      pill.classList.toggle('live', live);
+      document.body.classList.toggle('sim-paused', !live);
+    }
+
+    const varGridLine = getComputedStyle(document.documentElement).getPropertyValue('--grid-line');
+    const varShelfFill = getComputedStyle(document.documentElement).getPropertyValue('--shelf-fill');
+    const varShelfBorder = getComputedStyle(document.documentElement).getPropertyValue('--shelf-border');
+
+    function setupCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+      canvas.style.width = `${canvasWidth}px`;
+      canvas.style.height = `${canvasHeight}px`;
+      canvas.width = Math.floor(canvasWidth * dpr);
+      canvas.height = Math.floor(canvasHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function initStore() {
+      setupCanvas();
+      buildGrid();
+      renderZoneTable();
+      bindUI();
+      randomizeDemoData();   // seeds baseSales & sales and recomputes
+      startLiveDemo();
+    }
+
+    function bindUI() {
+      document.getElementById('updateBtn').addEventListener('click', updateFromForm);
+      document.getElementById('demoBtn').addEventListener('click', randomizeDemoData);
+      liveToggle.addEventListener('change', () => {
+        liveToggle.checked ? startLiveDemo() : stopLiveDemo();
+        updateSimStatus();
+      });
+      fastToggle.addEventListener('change', () => {
+        if (liveToggle.checked) {
+          startLiveDemo();
+        }
+      });
+      updateSimStatus();
+    }
+
+    function buildGrid() {
+      const aisleWidth = 6;
+      const shelfLength = 12;
+      const shelfHeight = 3;
+      const leftShelfX = 9;
+      const rightShelfX = gridWidth - leftShelfX - shelfLength;
+
+      storeGrid = Array.from({ length: gridHeight }, () =>
+        Array.from({ length: gridWidth }, () => ({ type: 'shelf', zoneId: 'wall' }))
+      );
+
+      const row1Y = 5;
+      const row2Y = row1Y + shelfHeight + aisleWidth;
+      const row3Y = row2Y + shelfHeight + aisleWidth;
+      const row3YAdjusted = row3Y + shelfHeight + aisleWidth;
+
+      const checkoutWidth = 30;
+      const checkoutX = Math.round((gridWidth - checkoutWidth) / 2);
+      const checkoutY = 30;
+
+      const shelfBlocks = [
+        { x: leftShelfX,  y: row1Y,        w: shelfLength, h: shelfHeight, zone: 'bakery' },
+        { x: rightShelfX, y: row1Y,        w: shelfLength, h: shelfHeight, zone: 'dairy' },
+        { x: leftShelfX,  y: row2Y,        w: shelfLength, h: shelfHeight, zone: 'produce' },
+        { x: rightShelfX, y: row2Y,        w: shelfLength, h: shelfHeight, zone: 'frozen' },
+        { x: leftShelfX,  y: row3YAdjusted, w: shelfLength, h: shelfHeight, zone: 'snacks' },
+        { x: rightShelfX, y: row3YAdjusted, w: shelfLength, h: shelfHeight, zone: 'meat' },
+        { x: checkoutX,   y: checkoutY,    w: checkoutWidth, h: 3, zone: 'checkout' }
+      ];
+
+      const pathMinX = leftShelfX - 3;
+      const pathMaxX = rightShelfX + shelfLength + 3;
+      const pathMinY = row1Y - 3;
+      const pathMaxY = row3YAdjusted + shelfHeight + 1;
+
+      for (let y = pathMinY; y < pathMaxY; y++) {
+        for (let x = pathMinX; x < pathMaxX; x++) {
+          if (storeGrid[y] && storeGrid[y][x]) {
+            storeGrid[y][x] = { type: 'path', zoneId: 'checkout' };
+          }
+        }
+      }
+
+      // Local checkout patch only directly in front of checkout
+      for (let y = checkoutY - 2; y < checkoutY; y++) {
+        for (let x = checkoutX; x < checkoutX + checkoutWidth; x++) {
+          if (storeGrid[y] && storeGrid[y][x]) {
+            storeGrid[y][x] = { type: 'path', zoneId: 'checkout' };
+          }
+        }
+      }
+
+      shelfBlocks.forEach(block => {
+        for (let y = block.y; y < block.y + block.h; y++) {
+          for (let x = block.x; x < block.x + block.w; x++) {
+            if (storeGrid[y] && storeGrid[y][x]) {
+              storeGrid[y][x] = { type: 'shelf', zoneId: block.zone };
+            }
+          }
+        }
+      });
+
+      for (let y = 0; y < gridHeight; y++) {
+        for (let x = 0; x < gridWidth; x++) {
+          const cell = storeGrid[y][x];
+          if (cell.type === 'path') {
+            let zone;
+            if (y < row1Y + shelfHeight) {
+              zone = x < (leftShelfX + shelfLength + 3) ? 'bakery' : 'dairy';
+            } else if (y < row2Y + shelfHeight) {
+              zone = x < (leftShelfX + shelfLength + 3) ? 'produce' : 'frozen';
+            } else if (y < row3YAdjusted + shelfHeight) {
+              zone = x < (leftShelfX + shelfLength + 3) ? 'snacks' : 'meat';
+            } else if (y >= checkoutY - 2) {
+              zone = 'checkout';
+            } else {
+              zone = x < (leftShelfX + shelfLength + 3) ? 'snacks' : 'meat';
+            }
+            cell.zoneId = zone;
+          }
+        }
+      }
+      const frontWallY = checkoutY + 4;
+      if (storeGrid[frontWallY]) {
+        for (let x = 0; x < gridWidth; x++) {
+          storeGrid[frontWallY][x] = { type: 'shelf', zoneId: 'wall' };
+        }
+      }
+
+      // Border walls (force override)
+      for (let y = 0; y < gridHeight; y++) {
+        storeGrid[y][0] = { type: 'shelf', zoneId: 'wall' };
+        storeGrid[y][gridWidth - 1] = { type: 'shelf', zoneId: 'wall' };
+      }
+      for (let x = 0; x < gridWidth; x++) {
+        storeGrid[0][x] = { type: 'shelf', zoneId: 'wall' };
+        storeGrid[gridHeight - 1][x] = { type: 'shelf', zoneId: 'wall' };
+      }
+    }
+
+    function renderZoneTable() {
+      const tbody = document.getElementById('zoneRows');
+      tbody.innerHTML = '';
+      zones.forEach(zone => {
+        const tr = document.createElement('tr');
+        const tierBadge = `<span class="tag ${zone.tier || 'warm'}" style="opacity:0.6;">${(zone.tier || 'warm').toUpperCase()}</span>`;
+        tr.innerHTML = `
+          <td title="${zone.name}">${tierBadge} ${zone.name}</td>
+          <td>${zone.screenId}</td>
+          <td><input class="input-num" type="number" min="0" step="100" data-zone="${zone.id}" value="${Math.round(zone.sales)}"></td>
+        `;
+        tr.dataset.zoneId = zone.id;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function updateFromForm() {
+      const inputs = document.querySelectorAll('.input-num');
+      inputs.forEach(input => {
+        const zoneId = input.dataset.zone;
+        const value = parseFloat(input.value);
+        const zone = zones.find(z => z.id === zoneId);
+        if (zone) zone.sales = isNaN(value) ? zone.sales : value;
+      });
+      recomputeAll(true);
+    }
+
+    function randomizeDemoData() {
+      zones.forEach(zone => {
+        const base = 8000 + Math.random() * (22000 - 8000);
+        const factor = 0.7 + Math.random() * 0.6; // 0.7..1.3
+        zone.baseSales = Math.round(base);
+        zone.sales = Math.round(base * factor);
+      });
+      const byRatio = [...zones].sort((a, b) => (a.sales / a.baseSales) - (b.sales / b.baseSales));
+      const cold = byRatio[0];
+      if (cold) cold.sales = Math.round(cold.baseSales * 0.7);
+      const hotOnes = byRatio.slice(-2);
+      hotOnes.forEach(z => { z.sales = Math.round(z.baseSales * 1.3); });
+      renderZoneTable();
+      recomputeAll(true);
+    }
+
+    function recomputeAll(fromUser = false) {
+      recomputeZoneIntensities();
+      updateLiveIntensities(fromUser);
+      zoneGeom = computeZoneGeometry(storeGrid);
+      computeTVCenters();
+      baseHeat = buildBaseHeatFromLive();
+      smoothedHeat = computeSmoothedHeat(baseHeat, storeGrid);
+      computeTVTiersAndTargets();
+      drawStore();
+      renderTVStrategy();
+    }
+
+    // sales -> ratio to baseSales, gamma for contrast.
+    function recomputeZoneIntensities() {
+      zones.forEach(zone => {
+        const ratioRaw = zone.baseSales > 0 ? zone.sales / zone.baseSales : 1;
+        const ratio = Math.max(0.5, Math.min(1.7, ratioRaw));
+        let norm = (ratio - 0.5) / (1.7 - 0.5);
+        norm = Math.max(0, Math.min(1, norm));
+        norm = Math.pow(norm, 0.75);
+        zone.intensity = 0.1 + 0.9 * norm;
+      });
+    }
+
+    // Smooth raw intensity into liveIntensity to avoid jumps.
+    function updateLiveIntensities(fromUser = false) {
+      zones.forEach(zone => {
+        if (typeof zone.liveIntensity !== 'number' || fromUser) {
+          // If new value from user update, blend moderately
+          zone.liveIntensity = typeof zone.liveIntensity === 'number'
+            ? 0.7 * zone.liveIntensity + 0.3 * zone.intensity
+            : zone.intensity;
+        } else {
+          zone.liveIntensity = zone.liveIntensity;
+        }
+      });
+    }
+
+    function buildBaseHeatFromLive() {
+      const heat = Array.from({ length: gridHeight }, () => Array(gridWidth).fill(0));
+      const auraRadius = 5;
+      const auraRadiusSq = auraRadius * auraRadius;
+
+      // Halos around shelves
+      zones.forEach(zone => {
+        const I = typeof zone.liveIntensity === 'number' ? zone.liveIntensity : zone.intensity || 0;
+        const cells = shelfCellsByZone[zone.id] || [];
+        cells.forEach(({ x: sx, y: sy }) => {
+          for (let y = sy - auraRadius; y <= sy + auraRadius; y++) {
+            for (let x = sx - auraRadius; x <= sx + auraRadius; x++) {
+              if (y < 0 || y >= gridHeight || x < 0 || x >= gridWidth) continue;
+              if (storeGrid[y][x].type !== 'path') continue;
+              const dx = (x + 0.5) - (sx + 0.5);
+              const dy = (y + 0.5) - (sy + 0.5);
+              const d2 = dx * dx + dy * dy;
+              if (d2 > auraRadiusSq) continue;
+              const dist = Math.sqrt(d2);
+              let w = 1 - (dist / auraRadius);
+              w = Math.max(0, w);
+              w = Math.pow(w, 1.25);
+              heat[y][x] += I * w;
+            }
+          }
+        });
+      });
+
+      // Routes along TV pairings
+      const routeStrength = 0.5;
+      zones.forEach(zone => {
+        if (!zone.targets || !zone.targets.length) return;
+        const from = tvCenters[zone.id];
+        if (!from) return;
+        const targets = zone.targets.filter(t => t !== zone.id);
+        targets.forEach(tid => {
+          const to = tvCenters[tid];
+          if (!to) return;
+          const dx = to.x - from.x;
+          const dy = to.y - from.y;
+          const steps = Math.max(1, Math.max(Math.abs(dx), Math.abs(dy)) * 2);
+          for (let i = 0; i <= steps; i++) {
+            const gx = Math.round(from.x + (dx * i / steps));
+            const gy = Math.round(from.y + (dy * i / steps));
+            if (gy < 0 || gy >= gridHeight || gx < 0 || gx >= gridWidth) continue;
+            if (storeGrid[gy][gx].type !== 'path') continue;
+            const t = i / steps;
+            let wRoute = 1 - 0.4 * t;
+            wRoute = Math.max(0.2, wRoute);
+            const contrib = routeStrength * (zone.liveIntensity ?? zone.intensity ?? 0) * wRoute;
+            heat[gy][gx] += contrib;
+            const neighbors = [
+              [gx + 1, gy],
+              [gx - 1, gy],
+              [gx, gy + 1],
+              [gx, gy - 1]
+            ];
+            neighbors.forEach(([nx, ny]) => {
+              if (ny < 0 || ny >= gridHeight || nx < 0 || nx >= gridWidth) return;
+              if (storeGrid[ny][nx].type !== 'path') return;
+              heat[ny][nx] += contrib * 0.35;
+            });
+          }
+        });
+      });
+
+      let maxHeat = 0;
+      for (let y = 0; y < gridHeight; y++) {
+        for (let x = 0; x < gridWidth; x++) {
+          if (heat[y][x] > maxHeat) maxHeat = heat[y][x];
+        }
+      }
+      if (maxHeat > 0) {
+        const scale = 1.0 / maxHeat;
+        for (let y = 0; y < gridHeight; y++) {
+          for (let x = 0; x < gridWidth; x++) {
+            heat[y][x] *= scale;
+          }
+        }
+      }
+
+      for (let y = 0; y < gridHeight; y++) {
+        for (let x = 0; x < gridWidth; x++) {
+          const cell = storeGrid[y][x];
+          if (cell.type === 'shelf' && cell.zoneId === 'wall') {
+            heat[y][x] = 0;
+          } else if (cell.type === 'path') {
+            heat[y][x] = Math.pow(heat[y][x], 0.8);
+          }
+        }
+      }
+
+      return heat;
+    }
+
+    // Two-pass blur: horizontal then vertical, distance-weighted, smooth gradients.
+    function computeSmoothedHeat(base, grid) {
+      const radius = 1;
+      const horizontal = Array.from({ length: gridHeight }, () => Array(gridWidth).fill(0));
+      const smoothed = Array.from({ length: gridHeight }, () => Array(gridWidth).fill(0));
+
+      for (let y = 0; y < gridHeight; y++) {
+        for (let x = 0; x < gridWidth; x++) {
+          if (grid[y][x].type !== 'path') { horizontal[y][x] = 0; continue; }
+          let sum = 0, wsum = 0;
+          for (let dx = -radius; dx <= radius; dx++) {
+            const nx = x + dx;
+            if (nx < 0 || nx >= gridWidth) continue;
+            if (grid[y][nx].type !== 'path') continue;
+            let w = 1 / (1 + Math.abs(dx));
+            if (dx === 0) w *= 1.25;
+            sum += base[y][nx] * w;
+            wsum += w;
+          }
+          horizontal[y][x] = wsum > 0 ? sum / wsum : base[y][x];
+        }
+      }
+
+      for (let y = 0; y < gridHeight; y++) {
+        for (let x = 0; x < gridWidth; x++) {
+          if (grid[y][x].type !== 'path') { smoothed[y][x] = 0; continue; }
+          let sum = 0, wsum = 0;
+          for (let dy = -radius; dy <= radius; dy++) {
+            const ny = y + dy;
+            if (ny < 0 || ny >= gridHeight) continue;
+            if (grid[ny][x].type !== 'path') continue;
+            let w = 1 / (1 + Math.abs(dy));
+            if (dy === 0) w *= 1.25;
+            sum += horizontal[ny][x] * w;
+            wsum += w;
+          }
+          const val = wsum > 0 ? sum / wsum : horizontal[y][x];
+          smoothed[y][x] = Math.max(0, Math.min(1, val));
+        }
+      }
+      for (let y = 0; y < gridHeight; y++) {
+        for (let x = 0; x < gridWidth; x++) {
+          const cell = grid[y][x];
+          if (cell.type === 'shelf' && cell.zoneId === 'wall') smoothed[y][x] = 0;
+        }
+      }
+      return smoothed;
+    }
+
+    function computeZoneGeometry(grid) {
+      const geom = {};
+      shelfCellsByZone = {};
+      zones.forEach(z => {
+        geom[z.id] = {
+          minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity,
+          topRowY: Infinity, topRowMinX: Infinity, topRowMaxX: -Infinity,
+          centerX: 0, centerY: 0
+        };
+        shelfCellsByZone[z.id] = [];
+      });
+      for (let y = 0; y < gridHeight; y++) {
+        for (let x = 0; x < gridWidth; x++) {
+          const cell = grid[y][x];
+          if (!cell) continue;
+          const g = geom[cell.zoneId];
+          if (!g || cell.type !== 'shelf') continue;
+
+          if (cell.zoneId !== 'wall') {
+            shelfCellsByZone[cell.zoneId].push({ x, y });
+          }
+
+          if (g.minY === Infinity) {
+            g.minY = g.maxY = g.topRowY = y;
+            g.minX = g.maxX = g.topRowMinX = g.topRowMaxX = x;
+          } else {
+            g.minX = Math.min(g.minX, x);
+            g.maxX = Math.max(g.maxX, x);
+            g.maxY = Math.max(g.maxY, y);
+
+            if (y < g.topRowY) {
+              g.topRowY = y;
+              g.topRowMinX = g.topRowMaxX = x;
+            } else if (y === g.topRowY) {
+              g.topRowMinX = Math.min(g.topRowMinX, x);
+              g.topRowMaxX = Math.max(g.topRowMaxX, x);
+            }
+          }
+        }
+      }
+
+      Object.keys(geom).forEach(id => {
+        const g = geom[id];
+        if (g.minX === Infinity) delete geom[id];
+        else {
+          g.centerX = (g.minX + g.maxX + 1) / 2;
+          g.centerY = (g.minY + g.maxY + 1) / 2;
+        }
+      });
+      zoneCenters = {};
+      Object.keys(geom).forEach(id => {
+        const g = geom[id];
+        zoneCenters[id] = { cx: g.centerX, cy: g.centerY };
+      });
+      return geom;
+    }
+
+    function computeTVCenters() {
+      tvCenters = {};
+      Object.keys(zoneGeom).forEach(id => {
+        const g = zoneGeom[id];
+        if (!g || g.topRowY === Infinity) return;
+        const cx = (g.topRowMinX + g.topRowMaxX + 1) / 2;
+        const cy = g.topRowY - 0.3;
+        tvCenters[id] = { x: cx, y: cy };
+      });
+    }
+
+    // Tier + promo targets with capacity to avoid saturation.
+    function computeTVTiersAndTargets() {
+      zones.forEach(zone => {
+        const v = zone.liveIntensity;
+        if (v >= 0.66) zone.tier = 'hot';
+        else if (v >= 0.33) zone.tier = 'warm';
+        else zone.tier = 'cold';
+      });
+
+      const incomingCount = {};
+      zones.forEach(z => incomingCount[z.id] = 0);
+      const baseCapacity = 2;
+
+      const ordered = [...zones].sort((a, b) => b.liveIntensity - a.liveIntensity);
+      ordered.forEach(zone => {
+        const candidates = getTargetCandidates(zone, incomingCount, baseCapacity);
+        zone.targets = candidates.length ? candidates : [zone.id];
+        zone.targets.slice(0, 2).forEach(tid => incomingCount[tid]++);
+      });
+    }
+
+    function getTargetCandidates(zone, incomingCount, baseCapacity) {
+      const geomMap = zoneGeom;
+      const fromG = geomMap[zone.id];
+      if (!fromG) return [];
+      const colderPool = zones.filter(z =>
+        z.id !== zone.id &&
+        z.id !== 'checkout' &&
+        typeof z.liveIntensity === 'number' &&
+        z.liveIntensity < zone.liveIntensity - 1e-3);
+      let pool = colderPool;
+      if (!pool.length) {
+        pool = zones.filter(z =>
+          z.id !== zone.id &&
+          z.id !== 'checkout' &&
+          (z.tier === 'cold' || z.tier === 'warm') &&
+          z.liveIntensity <= zone.liveIntensity + 1e-3);
+      }
+      const scored = pool.map(z => {
+        const toG = geomMap[z.id];
+        const dx = (toG?.centerX ?? 0) - fromG.centerX;
+        const dy = (toG?.centerY ?? 0) - fromG.centerY;
+        const dist = Math.hypot(dx, dy);
+        const score = 4 * (z.liveIntensity ?? 0) + 1.5 * ((incomingCount[z.id] ?? 0) / baseCapacity) + 0.001 * dist;
+        return { zone: z, score };
+      });
+      scored.sort((a, b) => a.score - b.score);
+      const chosen = [];
+      for (const item of scored) {
+        if (chosen.length >= 2) break;
+        if ((incomingCount[item.zone.id] ?? 0) < baseCapacity) {
+          chosen.push(item.zone.id);
+        }
+      }
+      if (chosen.length) return chosen;
+
+      const fallback = zones.filter(z => z.id !== zone.id && z.id !== 'checkout' && geomMap[z.id]);
+      fallback.sort((a, b) => {
+        const ga = geomMap[a.id];
+        const gb = geomMap[b.id];
+        const da = Math.hypot((ga.centerX - fromG.centerX), (ga.centerY - fromG.centerY));
+        const db = Math.hypot((gb.centerX - fromG.centerX), (gb.centerY - fromG.centerY));
+        return da - db;
+      });
+      return fallback.slice(0, 2).map(z => z.id);
+    }
+
+    function intensityToColor(value) {
+      const stops = [
+        { stop: 0.0, color: [255, 250, 205] },
+        { stop: 0.45, color: [255, 218, 170] },
+        { stop: 0.7, color: [255, 140, 90] },
+        { stop: 0.9, color: [225, 70, 80] },
+        { stop: 1.0, color: [96, 24, 120] }
+      ];
+      for (let i = 0; i < stops.length - 1; i++) {
+        const a = stops[i];
+        const b = stops[i + 1];
+        if (value >= a.stop && value <= b.stop) {
+          const t = (value - a.stop) / (b.stop - a.stop);
+          const r = Math.round(a.color[0] + (b.color[0] - a.color[0]) * t);
+          const g = Math.round(a.color[1] + (b.color[1] - a.color[1]) * t);
+          const cB = Math.round(a.color[2] + (b.color[2] - a.color[2]) * t);
+          return `rgba(${r}, ${g}, ${cB}, 0.78)`;
+        }
+      }
+      const last = stops[stops.length - 1].color;
+      return `rgba(${last[0]}, ${last[1]}, ${last[2]}, 0.78)`;
+    }
+
+    function drawStore() {
+      ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+      ctx.fillStyle = 'rgba(255,255,255,0.03)';
+      ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+      ctx.save();
+      const vignette = ctx.createRadialGradient(canvasWidth / 2, canvasHeight / 2, Math.min(canvasWidth, canvasHeight) / 3, canvasWidth / 2, canvasHeight / 2, Math.max(canvasWidth, canvasHeight));
+      vignette.addColorStop(0, 'rgba(0,0,0,0)');
+      vignette.addColorStop(1, 'rgba(0,0,0,0.12)');
+      ctx.fillStyle = vignette;
+      ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+      ctx.restore();
+      drawHeatmap();
+      drawShelves();
+      drawGridLines();
+      drawLabelsAndArrows();
+    }
+
+    function drawHeatmap() {
+      for (let y = 0; y < gridHeight; y++) {
+        for (let x = 0; x < gridWidth; x++) {
+          if (storeGrid[y][x].type === 'path') {
+            let value = smoothedHeat[y][x];
+            value = Math.pow(value, 0.85) * 1.05;
+            value = Math.max(0, Math.min(1, value));
+            ctx.fillStyle = intensityToColor(value);
+            ctx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
+          }
+        }
+      }
+    }
+
+    function drawShelves() {
+      ctx.lineWidth = 1.2;
+      for (let y = 0; y < gridHeight; y++) {
+        for (let x = 0; x < gridWidth; x++) {
+          const cell = storeGrid[y][x];
+          if (cell.type === 'shelf') {
+            const isWall = cell.zoneId === 'wall';
+            ctx.fillStyle = isWall ? '#e5e7eb' : varShelfFill;
+            ctx.strokeStyle = isWall ? '#9ca3af' : varShelfBorder;
+            ctx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
+            ctx.strokeRect(x * cellSize + 0.5, y * cellSize + 0.5, cellSize - 1, cellSize - 1);
+          }
+        }
+      }
+    }
+
+    function drawGridLines() {
+      ctx.strokeStyle = varGridLine;
+      ctx.lineWidth = 0.8;
+      for (let x = 0; x <= gridWidth; x++) {
+        if (x % 2 !== 0) continue;
+        ctx.beginPath();
+        ctx.moveTo(x * cellSize + 0.5, 0);
+        ctx.lineTo(x * cellSize + 0.5, gridHeight * cellSize);
+        ctx.stroke();
+      }
+      for (let y = 0; y <= gridHeight; y++) {
+        if (y % 2 !== 0) continue;
+        ctx.beginPath();
+        ctx.moveTo(0, y * cellSize + 0.5);
+        ctx.lineTo(gridWidth * cellSize, y * cellSize + 0.5);
+        ctx.stroke();
+      }
+    }
+
+    function drawRoundedRect(x, y, w, h, r) {
+      const radius = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + w - radius, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+      ctx.lineTo(x + w, y + h - radius);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+      ctx.lineTo(x + radius, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
+    }
+
+    function drawLabelsAndArrows() {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `13px ${uiFont}`;
+
+      const tvCentersPx = {};
+      const now = performance.now();
+
+      zones.forEach(zone => {
+        const g = zoneGeom[zone.id];
+        if (!g || g.topRowY === Infinity) return;
+        const labelText = zone.name.toUpperCase();
+        const textWidth = ctx.measureText(labelText).width;
+        const maxWidth = (g.topRowMaxX - g.topRowMinX + 1) * cellSize * 0.9;
+        const widthPx = Math.min(Math.max(textWidth + 24, 70), maxWidth);
+        const heightPx = Math.max(18, cellSize * 0.65);
+        const zoneCenterX = (g.topRowMinX + g.topRowMaxX + 1) / 2 * cellSize;
+        const shelfTopY = g.topRowY * cellSize;
+        let labelCenterY = shelfTopY - cellSize * 0.6;
+        labelCenterY = Math.max(0.5 * cellSize, labelCenterY);
+
+        const boxX = zoneCenterX - widthPx / 2;
+        const boxY = labelCenterY - heightPx / 2;
+
+        ctx.fillStyle = labelTints[zone.id] || 'rgba(255,255,255,0.9)';
+        ctx.strokeStyle = 'rgba(0,0,0,0.08)';
+        drawRoundedRect(boxX, boxY, widthPx, heightPx, heightPx / 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#333';
+        ctx.fillText(labelText, zoneCenterX, labelCenterY);
+
+        ctx.beginPath();
+        ctx.moveTo(boxX + 6, boxY + 1);
+        ctx.lineTo(boxX + widthPx - 6, boxY + 1);
+        ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        const tvCenterX = zoneCenterX;
+        const tvCenterY = shelfTopY - cellSize * 0.25;
+        tvCentersPx[zone.id] = { x: tvCenterX, y: tvCenterY };
+
+        const tvWidth = cellSize * 0.95;
+        const tvHeight = cellSize * 0.5;
+        const tvX = tvCenterX - tvWidth / 2;
+        const tvY = tvCenterY - tvHeight / 2;
+        ctx.fillStyle = '#f5f6fa';
+        ctx.strokeStyle = 'rgba(0,0,0,0.12)';
+        drawRoundedRect(tvX, tvY, tvWidth, tvHeight, tvHeight / 2);
+        ctx.fill();
+        ctx.stroke();
+        const pulse = 0.95 + 0.05 * Math.sin(now / 400 + tvCenterX * 0.01 + tvCenterY * 0.01);
+        ctx.fillStyle = `rgba(17,24,39,${0.7 * pulse})`;
+        ctx.fillRect(tvX + 2, tvY + 2, tvWidth - 4, tvHeight - 4);
+        ctx.fillStyle = 'rgba(248,250,252,0.08)';
+        ctx.fillRect(tvX + 2, tvY + 2, tvWidth - 4, tvHeight - 4);
+        ctx.fillStyle = '#f9fafb';
+        ctx.font = `700 10px ${uiFont}`;
+        ctx.fillText(zone.screenId, tvCenterX, tvCenterY);
+      });
+
+      const sorted = [...zones].sort((a, b) => b.liveIntensity - a.liveIntensity);
+      const topSenders = sorted.filter(z => z.tier === 'hot' || z.tier === 'warm').slice(0, 3);
+      topSenders.forEach(zone => {
+        if (!zone.targets || !zone.targets.length) return;
+        const targetId = zone.targets[0];
+        if (targetId === zone.id) return;
+        const from = tvCentersPx[zone.id];
+        const to = tvCentersPx[targetId];
+        if (!from || !to) return;
+        const activeHighlight = highlightZoneId || hoveredZoneId;
+        const isHighlight = activeHighlight ? activeHighlight === zone.id : true;
+        const alpha = activeHighlight ? (isHighlight ? 1 : 0.3) : 1;
+        const width = zone.tier === 'hot' ? 2.4 : 1.8;
+        drawArrow(from.x, from.y, to.x, to.y, width, alpha);
+      });
+    }
+    
+    function drawArrow(fromX, fromY, toX, toY, lineWidth = 1.8, alpha = 1) {
+      const dx = toX - fromX;
+      const dy = toY - fromY;
+      const len = Math.hypot(dx, dy);
+      if (len < 1) return;
+      const nx = dx / len;
+      const ny = dy / len;
+      const headLength = alpha === 1 ? 12 : 10;
+      const effectiveLineWidth = alpha === 1 ? lineWidth + 0.6 : lineWidth;
+      const endX = toX - nx * headLength;
+      const endY = toY - ny * headLength;
+
+      ctx.strokeStyle = `rgba(37, 99, 235, ${0.55 * alpha})`;
+      ctx.lineWidth = effectiveLineWidth;
+      ctx.beginPath();
+      ctx.moveTo(fromX, fromY);
+      ctx.lineTo(endX, endY);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(toX, toY);
+      ctx.lineTo(toX - nx * headLength + ny * headLength * 0.5, toY - ny * headLength - nx * headLength * 0.5);
+      ctx.lineTo(toX - nx * headLength - ny * headLength * 0.5, toY - ny * headLength + nx * headLength * 0.5);
+      ctx.closePath();
+      ctx.fillStyle = `rgba(30, 64, 175, ${0.75 * alpha})`;
+      ctx.fill();
+    }
+
+    function renderTVStrategy() {
+      const list = document.getElementById("strategyList");
+      const sorted = [...zones].sort((a, b) => b.liveIntensity - a.liveIntensity);
+      const topSenders = sorted.filter(z => z.tier === 'hot' || z.tier === 'warm').slice(0, 3);
+      list.innerHTML = "";
+      topSenders.forEach(zone => {
+        const li = document.createElement("li");
+        li.dataset.zoneId = zone.id;
+        const tag = document.createElement("span");
+        tag.className = "tag " + zone.tier;
+        tag.textContent = zone.tier.toUpperCase();
+        const firstTargetId = zone.targets && zone.targets.length ? zone.targets[0] : zone.id;
+        const targetName = zones.find(z => z.id === firstTargetId)?.name || firstTargetId;
+        li.appendChild(tag);
+        if (firstTargetId === zone.id) {
+          li.append(" " + zone.screenId + " - " + zone.name.toUpperCase() + " -> currently self-promotes (no cross-promo route)");
+        } else {
+          li.append(" " + zone.screenId + " - " + zone.name.toUpperCase() + " -> sends traffic to: " + targetName);
+        }
+        list.appendChild(li);
+      });
+      const note = document.querySelector(".small-note");
+      if (note) note.textContent = "Showing top 3 sending screens; arrows on the map mirror these routes.";
+      list.style.opacity = '0';
+      requestAnimationFrame(() => {
+        list.style.transition = 'opacity 0.18s ease-out';
+        list.style.opacity = '1';
+      });
+      list.onmousemove = (e) => {
+        const li = e.target.closest('li');
+        if (li && li.dataset.zoneId) {
+          highlightZoneId = li.dataset.zoneId;
+          drawStore();
+        }
+      };
+      list.onmouseleave = () => {
+        highlightZoneId = null;
+        drawStore();
+      };
+    }
+
+    function startLiveDemo() {
+      stopLiveDemo();
+      const delay = fastToggle.checked ? 300 : 1500;
+      liveTimer = setInterval(() => {
+        const tvBoost = {};
+        zones.forEach(z => { tvBoost[z.id] = 0; });
+
+        // TV reallocation: send share from hot/warm to their external targets
+        zones.forEach(zone => {
+          const outRate = zone.tier === 'hot' ? 0.10 : (zone.tier === 'warm' ? 0.05 : 0);
+          const effectiveOutRate = Math.min(outRate, 0.25);
+          const externalTargets = (zone.targets || []).filter(t => t !== zone.id && t !== 'checkout');
+          if (effectiveOutRate > 0 && externalTargets.length) {
+            const outgoing = zone.sales * effectiveOutRate;
+            zone.sales -= outgoing;
+            const share = outgoing / externalTargets.length;
+            externalTargets.forEach(tid => { tvBoost[tid] = (tvBoost[tid] || 0) + share; });
+          }
+        });
+
+        zones.forEach(zone => {
+          zone.sales += tvBoost[zone.id] || 0;
+        });
+
+        // Mean reversion + (minimal) noise, clamped
+        const avgBase = zones.reduce((s, z) => s + z.baseSales, 0) / zones.length;
+        zones.forEach(zone => {
+          const driftStrength = 0.01;
+          const noiseFactor = 0.001;
+          const drift = (avgBase - zone.sales) * driftStrength;
+          const noise = zone.baseSales * noiseFactor * (Math.random() - 0.5);
+          zone.sales = zone.sales + drift + noise;
+          zone.sales = Math.max(0.7 * zone.baseSales, Math.min(1.3 * zone.baseSales, zone.sales));
+          const input = document.querySelector('.input-num[data-zone="' + zone.id + '"]');
+          if (input) input.value = Math.round(zone.sales);
+        });
+
+        recomputeZoneIntensities();
+        zones.forEach(zone => {
+          if (typeof zone.liveIntensity !== 'number') zone.liveIntensity = zone.intensity;
+          const decay = 0.6;
+          const gain = 0.4;
+          zone.liveIntensity = decay * zone.liveIntensity + gain * zone.intensity;
+        });
+        baseHeat = buildBaseHeatFromLive();
+        smoothedHeat = computeSmoothedHeat(baseHeat, storeGrid);
+        computeTVTiersAndTargets();
+        drawStore();
+        renderTVStrategy();
+      }, delay);
+      updateSimStatus();
+    }
+
+    function stopLiveDemo() {
+      if (liveTimer) {
+        clearInterval(liveTimer);
+        liveTimer = null;
+      }
+      updateSimStatus();
+    }
+
+    initStore();
+
+    // Hover handling on table rows -> highlight
+    document.addEventListener('mouseover', (e) => {
+      const tr = e.target.closest('tr');
+      if (tr && tr.parentElement && tr.parentElement.id === 'zoneRows') {
+        document.querySelectorAll('#zoneRows tr').forEach(r => r.classList.remove('selected'));
+        tr.classList.add('selected');
+        const input = tr.querySelector('.input-num');
+        const zoneId = input ? input.dataset.zone : null;
+        if (zoneId && zoneId !== hoveredZoneId) {
+          hoveredZoneId = zoneId;
+          drawStore();
+        }
+      }
+    });
+    document.addEventListener('mouseout', (e) => {
+      const tr = e.target.closest('tr');
+      if (tr && tr.parentElement && tr.parentElement.id === 'zoneRows') {
+        document.querySelectorAll('#zoneRows tr').forEach(r => r.classList.remove('selected'));
+        hoveredZoneId = null;
+        drawStore();
+      }
+    });
+  </script>
+</body>
+</html>
+
+
